@@ -12,9 +12,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ssinstantmessenger.data.MessengerDatabase
+import com.ssinstantmessenger.data.ProfileEntity
+import com.ssinstantmessenger.data.ProfileRepository
+import kotlinx.coroutines.launch
 
 private val GothicBlack = Color(0xFF101010)
 private val GothicCard = Color(0xFF1C1C1C)
@@ -120,7 +126,7 @@ fun FriendsScreen() {
     MessengerCard("Friend Requests", "Incoming requests require your approval") {
         dialog = "Friend Requests"
     }
-    MessengerCard("Your Friends", "Approved connections will appear here") {
+    MessengerCard("Your Friends", "Approved connections appear here") {
         dialog = "Your Friends"
     }
 
@@ -131,18 +137,16 @@ fun FriendsScreen() {
             text = {
                 Column {
                     if (dialog == "Add a Friend") {
-                        Text("Enter your friend's username or connection code.")
-                        Spacer(Modifier.height(12.dp))
+                        Text("Enter a username or connection code.")
                         OutlinedTextField(
                             value = friendCode,
                             onValueChange = { friendCode = it },
-                            label = { Text("Username or connection code") },
+                            label = { Text("Username or code") },
                             singleLine = true
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text("Friend requests and QR scanning are not connected yet.")
+                        Text("Sending requests will be connected in a future update.")
                     } else {
-                        Text("This section is ready for the friend management feature.")
+                        Text("Friend management will appear here.")
                     }
                 }
             },
@@ -151,101 +155,146 @@ fun FriendsScreen() {
                     Text("Close")
                 }
             },
-            containerColor = GothicCard,
-            titleContentColor = Crimson,
-            textContentColor = SoftWhite
+            containerColor = GothicCard
         )
     }
 }
 
 @Composable
 fun ChatsScreen() {
-    var showDialog by remember { mutableStateOf(false) }
     Text("Private Chats", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-    MessengerCard("No conversations yet", "Your private conversations will appear here") {
-        showDialog = true
-    }
-    if (showDialog) {
-        InfoDialog("Private Chats", "Your conversations will appear here after messaging is connected.") {
-            showDialog = false
-        }
-    }
+    MessengerCard("No conversations yet", "Your private conversations will appear here")
 }
 
 @Composable
 fun GroupsScreen() {
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var showDialog by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
 
     Text("Groups", fontSize = 26.sp, fontWeight = FontWeight.Bold)
     MessengerCard("Create a Group", "Start a private group conversation") {
-        dialog = "Create a Group"
+        showDialog = true
     }
-    MessengerCard("Your Groups", "Your group conversations will appear here") {
-        dialog = "Your Groups"
-    }
+    MessengerCard("Your Groups", "Your group conversations will appear here")
 
-    if (dialog != null) {
+    if (showDialog) {
         AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(dialog!!) },
+            onDismissRequest = { showDialog = false },
+            title = { Text("Create a Group") },
             text = {
-                if (dialog == "Create a Group") {
-                    OutlinedTextField(
-                        value = groupName,
-                        onValueChange = { groupName = it },
-                        label = { Text("Group name") },
-                        singleLine = true
-                    )
-                } else {
-                    Text("Your group conversations will appear here.")
-                }
+                OutlinedTextField(
+                    value = groupName,
+                    onValueChange = { groupName = it },
+                    label = { Text("Group name") }
+                )
             },
             confirmButton = {
-                TextButton(onClick = { dialog = null }) {
+                TextButton(onClick = { showDialog = false }) {
                     Text("Close")
                 }
             },
-            containerColor = GothicCard,
-            titleContentColor = Crimson,
-            textContentColor = SoftWhite
+            containerColor = GothicCard
         )
     }
 }
 
 @Composable
 fun SettingsScreen() {
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var showProfile by remember { mutableStateOf(false) }
 
     Text("Settings", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-    MessengerCard("Profile", "Manage your username and connection code") {
-        dialog = "Profile"
-    }
-    MessengerCard("Privacy & Security", "Security settings and friend controls") {
-        dialog = "Privacy & Security"
-    }
-    MessengerCard("Connections", "Wi-Fi and internet connection settings") {
-        dialog = "Connections"
-    }
-    MessengerCard("About", "SS-Instant-Messenger") {
-        dialog = "About"
-    }
 
-    if (dialog != null) {
-        InfoDialog(dialog!!, "The ${dialog!!} settings screen will be connected in a future update.") {
-            dialog = null
-        }
+    MessengerCard("Profile", "Manage your username and connection code") {
+        showProfile = true
+    }
+    MessengerCard("Privacy & Security", "Security settings and friend controls")
+    MessengerCard("Connections", "Wi-Fi and internet connection settings")
+    MessengerCard("About", "SS-Instant-Messenger")
+
+    if (showProfile) {
+        ProfileScreen(onClose = { showProfile = false })
     }
 }
 
 @Composable
-fun InfoDialog(title: String, message: String, onClose: () -> Unit) {
+fun ProfileScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val database = remember {
+        MessengerDatabase.getDatabase(context)
+    }
+    val repository = remember {
+        ProfileRepository(database.messengerDao())
+    }
+    val profile by repository.getProfile()
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    var username by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(title) },
-        text = { Text(message) },
+        title = { Text("Your Profile") },
+        text = {
+            Column {
+                if (profile == null) {
+                    Text("Create your local messenger profile.")
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text("Choose a username") },
+                        singleLine = true
+                    )
+                    if (error.isNotBlank()) {
+                        Text(error, color = Crimson)
+                    }
+                } else {
+                    Text("Username", color = Crimson)
+                    Text(profile!!.username, fontSize = 18.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Connection Code", color = Crimson)
+                    Text(
+                        profile!!.connectionCode,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Share this code with people you want to connect with.")
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onClose) { Text("Close") }
+            if (profile == null) {
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        if (username.isBlank()) {
+                            error = "Please enter a username."
+                        } else {
+                            saving = true
+                            scope.launch {
+                                repository.createProfile(username)
+                                saving = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (saving) "Saving..." else "Create Profile")
+                }
+            } else {
+                TextButton(onClick = onClose) {
+                    Text("Close")
+                }
+            }
+        },
+        dismissButton = {
+            if (profile == null) {
+                TextButton(onClick = onClose) {
+                    Text("Cancel")
+                }
+            }
         },
         containerColor = GothicCard,
         titleContentColor = Crimson,
