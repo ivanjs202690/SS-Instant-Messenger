@@ -34,6 +34,7 @@ android {
 }
 
 dependencies {
+implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
 
     implementation(composeBom)
