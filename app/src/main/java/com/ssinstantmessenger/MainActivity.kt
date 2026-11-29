@@ -354,7 +354,22 @@ TextButton(
                         } else {
                             saving = true
                             scope.launch {
-                                repository.createProfile(username)
+                                val newProfile = repository.createProfile(username)
+if (newProfile != null) {
+    val uid = auth.currentUser?.uid
+    if (uid != null) {
+        firestore.collection("users").document(uid).set(
+            mapOf(
+                "username" to newProfile.username,
+                "connectionCode" to newProfile.connectionCode,
+                "uid" to uid
+            )
+        )
+        firestore.collection("connectionCodes")
+            .document(newProfile.connectionCode)
+            .set(mapOf("uid" to uid))
+    }
+}
                                 saving = false
                             }
                         }
