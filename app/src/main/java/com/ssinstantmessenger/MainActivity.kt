@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     .addOnCompleteListener(this) {
         setContent { MessengerApp() }
     }
-        setContent { MessengerApp() }
+        
     }
 }
 
