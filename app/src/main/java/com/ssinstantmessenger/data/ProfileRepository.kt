@@ -39,3 +39,4 @@ class ProfileRepository(
         chars[random.nextInt(chars.length)]
     }.joinToString("")
 }
+}
