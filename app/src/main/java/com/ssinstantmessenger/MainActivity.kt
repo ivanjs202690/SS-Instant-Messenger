@@ -1,5 +1,7 @@
 
 package com.ssinstantmessenger
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import com.ssinstantmessenger.data.FriendRepository
 import android.os.Bundle
 import androidx.activity.ComponentActivity
