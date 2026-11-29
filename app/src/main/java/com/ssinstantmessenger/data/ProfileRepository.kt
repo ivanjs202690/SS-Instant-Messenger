@@ -34,7 +34,8 @@ class ProfileRepository(
     }
 
     private fun generateConnectionCode(): String {
-        val number = random.nextInt(1_000_000)
-        return number.toString().padStart(6, '0')
-    }
+    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return (1..12).map {
+        chars[random.nextInt(chars.length)]
+    }.joinToString("")
 }
