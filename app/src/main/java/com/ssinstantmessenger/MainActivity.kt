@@ -275,6 +275,8 @@ fun SettingsScreen() {
 
 @Composable
 fun ProfileScreen(onClose: () -> Unit) {
+    val auth = FirebaseAuth.getInstance()
+val firestore = FirebaseFirestore.getInstance()
     val context = LocalContext.current
     val database = remember {
         MessengerDatabase.getDatabase(context)
