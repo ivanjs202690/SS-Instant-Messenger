@@ -112,46 +112,99 @@ fun HomeScreen() {
     MessengerCard("Direct Connections", "Wi-Fi and internet peer-to-peer")
 }
 
+
 @Composable
 fun FriendsScreen() {
-    var dialog by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val database = remember {
+        MessengerDatabase.getDatabase(context)
+    }
+    val repository = remember {
+        FriendRepository(database)
+    }
+
+    val requests by repository.getPendingRequests()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val friends by repository.getFriends()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val scope = rememberCoroutineScope()
+    var showAddDialog by remember { mutableStateOf(false) }
     var friendCode by remember { mutableStateOf("") }
 
     Text("Friends", fontSize = 26.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
 
-    MessengerCard("Add a Friend", "QR invitations and username codes") {
-        dialog = "Add a Friend"
-    }
-    MessengerCard("Friend Requests", "Incoming requests require your approval") {
-        dialog = "Friend Requests"
-    }
-    MessengerCard("Your Friends", "Approved connections appear here") {
-        dialog = "Your Friends"
+    MessengerCard("Add a Friend", "Enter a username or connection code") {
+        showAddDialog = true
     }
 
-    if (dialog != null) {
+    Spacer(Modifier.height(12.dp))
+    Text("Friend Requests (${requests.size})", color = Crimson, fontSize = 20.sp)
+
+    if (requests.isEmpty()) {
+        Text("No incoming friend requests yet.", color = Color.LightGray)
+    } else {
+        requests.forEach { request ->
+            MessengerCard(request.username, "Received friend request") {}
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    scope.launch {
+                        repository.acceptRequest(request.requestId)
+                    }
+                }) {
+                    Text("Accept")
+                }
+
+                TextButton(onClick = {
+                    scope.launch {
+                        repository.rejectRequest(request.requestId)
+                    }
+                }) {
+                    Text("Reject")
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text("Your Friends (${friends.size})", color = Crimson, fontSize = 20.sp)
+
+    if (friends.isEmpty()) {
+        Text("Your approved friends will appear here.", color = Color.LightGray)
+    } else {
+        friends.forEach { friend ->
+            MessengerCard(friend.username, "Approved friend") {
+                scope.launch {
+                    repository.removeFriend(friend.friendId)
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
         AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(dialog!!) },
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add a Friend") },
             text = {
                 Column {
-                    if (dialog == "Add a Friend") {
-                        Text("Enter a username or connection code.")
-                        OutlinedTextField(
-                            value = friendCode,
-                            onValueChange = { friendCode = it },
-                            label = { Text("Username or code") },
-                            singleLine = true
-                        )
-                        Text("Sending requests will be connected in a future update.")
-                    } else {
-                        Text("Friend management will appear here.")
-                    }
+                    OutlinedTextField(
+                        value = friendCode,
+                        onValueChange = { friendCode = it },
+                        label = { Text("Username or connection code") },
+                        singleLine = true
+                    )
+
+                    Text(
+                        "Sending friend requests will be enabled when peer-to-peer connections are added.",
+                        color = Color.LightGray
+                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { dialog = null }) {
+                TextButton(onClick = { showAddDialog = false }) {
                     Text("Close")
                 }
             },
@@ -159,6 +212,7 @@ fun FriendsScreen() {
         )
     }
 }
+
 
 @Composable
 fun ChatsScreen() {
