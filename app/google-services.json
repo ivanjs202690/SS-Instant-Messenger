@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "305983879821",
+    "project_id": "ss-instant-messenger",
+    "storage_bucket": "ss-instant-messenger.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:305983879821:android:a8065bf6c729b14ee340c4",
+        "android_client_info": {
+          "package_name": "com.ssinstantmessenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD34leQ8CIM2szNFgWRRqvL0C0YtOIBnJY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
