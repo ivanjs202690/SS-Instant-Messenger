@@ -316,7 +316,26 @@ fun ProfileScreen(onClose: () -> Unit) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text("Share this code with people you want to connect with.")
-                }
+Spacer(Modifier.height(10.dp))
+TextButton(
+    onClick = {
+        val inviteText = "Join me on SS-Instant-Messenger! My connection code is ${profile!!.connectionCode}."
+        val shareIntent = android.content.Intent(
+            android.content.Intent.ACTION_SEND
+        ).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, inviteText)
+        }
+        context.startActivity(
+            android.content.Intent.createChooser(
+                shareIntent,
+                "Share your connection code"
+            )
+        )
+    }
+) {
+    Text("Share Connection Code")
+}
             }
         },
         confirmButton = {
