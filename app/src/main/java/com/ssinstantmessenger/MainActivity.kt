@@ -1,5 +1,6 @@
 
 package com.ssinstantmessenger
+import kotlinx.coroutines.tasks.await
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.ssinstantmessenger.data.FriendRepository
