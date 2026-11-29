@@ -32,6 +32,7 @@ private val SoftWhite = Color(0xFFF2F2F2)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseAuth.getInstance().signInAnonymously()
         setContent { MessengerApp() }
     }
 }
