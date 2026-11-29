@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FirebaseAuth.getInstance().signInAnonymously()
+    .addOnCompleteListener(this) {
+        setContent { MessengerApp() }
+    }
         setContent { MessengerApp() }
     }
 }
