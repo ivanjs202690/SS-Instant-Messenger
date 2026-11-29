@@ -337,6 +337,7 @@ TextButton(
     Text("Share Connection Code")
 }
             }
+            }
         },
         confirmButton = {
             if (profile == null) {
