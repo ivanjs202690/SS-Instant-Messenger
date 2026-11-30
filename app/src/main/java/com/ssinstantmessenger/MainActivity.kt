@@ -1,3 +1,4 @@
+
 package com.ssinstantmessenger
 
 import android.os.Bundle
@@ -23,6 +24,7 @@ import com.ssinstantmessenger.data.MessengerDatabase
 import com.ssinstantmessenger.data.ProfileRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.first
 
 private val GothicBlack = Color(0xFF101010)
 private val GothicCard = Color(0xFF1C1C1C)
@@ -144,14 +146,21 @@ fun FriendsScreen() {
     val friends by repository.getFriends()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
+    val auth = FirebaseAuth.getInstance()
+    val firestore = FirebaseFirestore.getInstance()
     val scope = rememberCoroutineScope()
+
     var showAddDialog by remember { mutableStateOf(false) }
     var friendCode by remember { mutableStateOf("") }
+    var addError by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
 
     Text("Friends", fontSize = 26.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
 
-    MessengerCard("Add a Friend", "Enter a username or connection code") {
+    MessengerCard("Add a Friend", "Enter a connection code") {
+        friendCode = ""
+        addError = ""
         showAddDialog = true
     }
 
@@ -201,29 +210,143 @@ fun FriendsScreen() {
 
     if (showAddDialog) {
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
+            onDismissRequest = {
+                if (!sending) showAddDialog = false
+            },
             title = { Text("Add a Friend") },
             text = {
                 Column {
                     OutlinedTextField(
                         value = friendCode,
-                        onValueChange = { friendCode = it },
-                        label = { Text("Username or connection code") },
+                        onValueChange = {
+                            friendCode = it
+                            addError = ""
+                        },
+                        label = { Text("Connection code") },
                         singleLine = true
                     )
 
-                    Text(
-                        "Sending friend requests will be enabled when peer-to-peer connections are added.",
-                        color = Color.LightGray
-                    )
+                    if (addError.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(addError, color = Crimson)
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("Close")
+                TextButton(
+                    enabled = !sending && friendCode.isNotBlank(),
+                    onClick = {
+                        sending = true
+                        addError = ""
+
+                        scope.launch {
+                            try {
+                                val senderUid = auth.currentUser?.uid
+
+                                if (senderUid == null) {
+                                    throw Exception("You are not signed in.")
+                                }
+
+                                val code = friendCode.trim()
+
+                                val codeSnapshot = firestore
+                                    .collection("connectionCodes")
+                                    .document(code)
+                                    .get()
+                                    .await()
+
+                                val targetUid = codeSnapshot
+                                    .getString("uid")
+
+                                if (targetUid.isNullOrBlank()) {
+                                    throw Exception("Connection code not found.")
+                                }
+
+                                if (targetUid == senderUid) {
+                                    throw Exception("You cannot add yourself.")
+                                }
+
+                                val targetSnapshot = firestore
+                                    .collection("users")
+                                    .document(targetUid)
+                                    .get()
+                                    .await()
+
+                                val targetUsername =
+                                    targetSnapshot.getString("username")
+                                        ?: "Friend"
+
+                                val profile = database
+                                    .messengerDao()
+                                    .getProfile()
+                                    .first()
+
+                                if (profile == null) {
+                                    throw Exception(
+                                        "Please create your profile first."
+                                    )
+                                }
+
+                                val existingRequest = firestore
+                                    .collection("friendRequests")
+                                    .whereEqualTo("senderUid", senderUid)
+                                    .whereEqualTo("recipientUid", targetUid)
+                                    .whereEqualTo("status", "PENDING")
+                                    .get()
+                                    .await()
+
+                                if (!existingRequest.isEmpty) {
+                                    throw Exception(
+                                        "You already sent a request."
+                                    )
+                                }
+
+                                val requestId = firestore
+                                    .collection("friendRequests")
+                                    .document()
+                                    .id
+
+                                firestore
+                                    .collection("friendRequests")
+                                    .document(requestId)
+                                    .set(
+                                        mapOf(
+                                            "requestId" to requestId,
+                                            "senderUid" to senderUid,
+                                            "senderUsername" to profile.username,
+                                            "recipientUid" to targetUid,
+                                            "recipientUsername" to targetUsername,
+                                            "status" to "PENDING",
+                                            "createdAt" to System.currentTimeMillis()
+                                        )
+                                    )
+                                    .await()
+
+                                showAddDialog = false
+                                friendCode = ""
+                            } catch (e: Exception) {
+                                addError = e.message
+                                    ?: "Unable to send friend request."
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (sending) "Sending..." else "Send Request")
                 }
             },
-            containerColor = GothicCard
+            dismissButton = {
+                TextButton(
+                    enabled = !sending,
+                    onClick = { showAddDialog = false }
+                ) {
+                    Text("Cancel")
+                }
+            },
+            containerColor = GothicCard,
+            titleContentColor = Crimson,
+            textContentColor = SoftWhite
         )
     }
 }
