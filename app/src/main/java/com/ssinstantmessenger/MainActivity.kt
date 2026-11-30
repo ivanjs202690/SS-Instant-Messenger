@@ -1,9 +1,5 @@
-
 package com.ssinstantmessenger
-import kotlinx.coroutines.tasks.await
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.ssinstantmessenger.data.FriendRepository
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,10 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.ssinstantmessenger.data.FriendRepository
 import com.ssinstantmessenger.data.MessengerDatabase
-import com.ssinstantmessenger.data.ProfileEntity
 import com.ssinstantmessenger.data.ProfileRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 private val GothicBlack = Color(0xFF101010)
 private val GothicCard = Color(0xFF1C1C1C)
@@ -33,17 +32,21 @@ private val SoftWhite = Color(0xFFF2F2F2)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         FirebaseAuth.getInstance().signInAnonymously()
-    .addOnCompleteListener(this) { task ->
-    if (task.isSuccessful) {
-        setContent { MessengerApp() }
-    } else {
-        setContent {
-            Text("Sign-in failed. Please restart the app.")
-        }
-    }
-}
-        
+            .addOnCompleteListener(this) { task ->
+                if (task.isSuccessful) {
+                    setContent { MessengerApp() }
+                } else {
+                    setContent {
+                        MaterialTheme {
+                            Surface {
+                                Text("Sign-in failed. Please restart the app.")
+                            }
+                        }
+                    }
+                }
+            }
     }
 }
 
@@ -124,7 +127,6 @@ fun HomeScreen() {
     MessengerCard("Connect with Friends", "QR invitations and connection codes")
     MessengerCard("Direct Connections", "Wi-Fi and internet peer-to-peer")
 }
-
 
 @Composable
 fun FriendsScreen() {
@@ -226,7 +228,6 @@ fun FriendsScreen() {
     }
 }
 
-
 @Composable
 fun ChatsScreen() {
     Text("Private Chats", fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -239,9 +240,11 @@ fun GroupsScreen() {
     var groupName by remember { mutableStateOf("") }
 
     Text("Groups", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
     MessengerCard("Create a Group", "Start a private group conversation") {
         showDialog = true
     }
+
     MessengerCard("Your Groups", "Your group conversations will appear here")
 
     if (showDialog) {
@@ -274,6 +277,7 @@ fun SettingsScreen() {
     MessengerCard("Profile", "Manage your username and connection code") {
         showProfile = true
     }
+
     MessengerCard("Privacy & Security", "Security settings and friend controls")
     MessengerCard("Connections", "Wi-Fi and internet connection settings")
     MessengerCard("About", "SS-Instant-Messenger")
@@ -286,14 +290,17 @@ fun SettingsScreen() {
 @Composable
 fun ProfileScreen(onClose: () -> Unit) {
     val auth = FirebaseAuth.getInstance()
-val firestore = FirebaseFirestore.getInstance()
+    val firestore = FirebaseFirestore.getInstance()
     val context = LocalContext.current
+
     val database = remember {
         MessengerDatabase.getDatabase(context)
     }
+
     val repository = remember {
         ProfileRepository(database.messengerDao())
     }
+
     val profile by repository.getProfile()
         .collectAsStateWithLifecycle(initialValue = null)
 
@@ -310,48 +317,61 @@ val firestore = FirebaseFirestore.getInstance()
                 if (profile == null) {
                     Text("Create your local messenger profile.")
                     Spacer(Modifier.height(10.dp))
+
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
                         label = { Text("Choose a username") },
                         singleLine = true
                     )
+
                     if (error.isNotBlank()) {
                         Text(error, color = Crimson)
                     }
                 } else {
                     Text("Username", color = Crimson)
                     Text(profile!!.username, fontSize = 18.sp)
+
                     Spacer(Modifier.height(12.dp))
                     Text("Connection Code", color = Crimson)
+
                     Text(
                         profile!!.connectionCode,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold
                     )
+
                     Spacer(Modifier.height(8.dp))
                     Text("Share this code with people you want to connect with.")
-Spacer(Modifier.height(10.dp))
-TextButton(
-    onClick = {
-        val inviteText = "Join me on SS-Instant-Messenger! My connection code is ${profile!!.connectionCode}."
-        val shareIntent = android.content.Intent(
-            android.content.Intent.ACTION_SEND
-        ).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, inviteText)
-        }
-        context.startActivity(
-            android.content.Intent.createChooser(
-                shareIntent,
-                "Share your connection code"
-            )
-        )
-    }
-) {
-    Text("Share Connection Code")
-}
-            }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    TextButton(
+                        onClick = {
+                            val inviteText =
+                                "Join me on SS-Instant-Messenger! My connection code is ${profile!!.connectionCode}."
+
+                            val shareIntent = android.content.Intent(
+                                android.content.Intent.ACTION_SEND
+                            ).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    android.content.Intent.EXTRA_TEXT,
+                                    inviteText
+                                )
+                            }
+
+                            context.startActivity(
+                                android.content.Intent.createChooser(
+                                    shareIntent,
+                                    "Share your connection code"
+                                )
+                            )
+                        }
+                    ) {
+                        Text("Share Connection Code")
+                    }
+                }
             }
         },
         confirmButton = {
@@ -363,24 +383,55 @@ TextButton(
                             error = "Please enter a username."
                         } else {
                             saving = true
+                            error = ""
+
                             scope.launch {
-                                val newProfile = repository.createProfile(username)
-if (newProfile != null) {
-    val uid = auth.currentUser?.uid
-    if (uid != null) {
-        firestore.collection("users").document(uid).set(
-            mapOf(
-                "username" to newProfile.username,
-                "connectionCode" to newProfile.connectionCode,
-                "uid" to uid
-            )
-        )
-        firestore.collection("connectionCodes")
-            .document(newProfile.connectionCode)
-            .set(mapOf("uid" to uid))
-    }
-}
-                                saving = false
+                                try {
+                                    val newProfile =
+                                        repository.createProfile(username)
+
+                                    if (newProfile == null) {
+                                        error = "Unable to create profile."
+                                    } else {
+                                        val uid =
+                                            auth.currentUser?.uid
+
+                                        if (uid == null) {
+                                            error = "Authentication unavailable."
+                                        } else {
+                                            val userRef =
+                                                firestore.collection("users")
+                                                    .document(uid)
+
+                                            val codeRef =
+                                                firestore.collection("connectionCodes")
+                                                    .document(newProfile.connectionCode)
+
+                                            val batch = firestore.batch()
+
+                                            batch.set(
+                                                userRef,
+                                                mapOf(
+                                                    "username" to newProfile.username,
+                                                    "connectionCode" to newProfile.connectionCode,
+                                                    "uid" to uid
+                                                )
+                                            )
+
+                                            batch.set(
+                                                codeRef,
+                                                mapOf("uid" to uid)
+                                            )
+
+                                            batch.commit().await()
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    error = e.message
+                                        ?: "Profile saving failed."
+                                } finally {
+                                    saving = false
+                                }
                             }
                         }
                     }
@@ -418,7 +469,9 @@ fun MessengerCard(
             .padding(vertical = 7.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = GothicCard)
+        colors = CardDefaults.cardColors(
+            containerColor = GothicCard
+        )
     ) {
         Column(Modifier.padding(18.dp)) {
             Text(
@@ -427,6 +480,7 @@ fun MessengerCard(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
+
             Spacer(Modifier.height(5.dp))
             Text(description, color = SoftWhite, fontSize = 14.sp)
         }
